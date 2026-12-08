@@ -1,0 +1,109 @@
+# RipPlugDj — Roadmap
+
+*Built from the review grilling in December 2026. The review itself is in [REVIEW.md](REVIEW.md).*
+
+## Decisions made
+
+| Topic | Decision |
+|---|---|
+| Audience | Public, strangers welcome |
+| Why | To actually use it, and to finally finish it |
+| Queue model | **DJ rotation** (plug.dj style): personal playlists, a waitlist, one song per turn |
+| Voting | **Woot / Meh** |
+| Identity | **OAuth (Discord / Google)**. Guests can listen, logged-in users can DJ, vote and chat |
+| Rooms | **Anyone can create**, with a cap on rooms per user |
+| Chat | **Yes** |
+| Hosting | Home server for now |
+| Old live instance | Not running |
+
+## Definition of done
+
+> RipPlugDj is finished when **I'm happy with the look**, it **works with a few people**, and it **syncs nicely**.
+
+Measurable version:
+- 5 people in one room, on different networks, for 1 hour, with no manual refreshes.
+- All clients stay within about 1 s of each other (excluding ads).
+- Everyone can log in, join the waitlist, DJ a song, woot or meh, and chat.
+- I'd show the UI to a stranger without apologising for it.
+
+Anything that doesn't serve one of these bullets is **post-1.0**.
+
+---
+
+## Milestones
+
+Each milestone should leave the app usable. Ship them in order.
+
+### M0 — Foundations (the rewrite)
+- [ ] Node 22 LTS, `.dockerignore`, config via env vars
+- [ ] Delete `server.js`, `songs.json`, `test.html`, the unused deps, and MySQL/Adminer from compose
+- [ ] Server rewritten around a `Room` class (state per room, no globals)
+- [ ] Idiomatic `socket.on(...)` handlers with input validation
+- [ ] Metadata via **YouTube Data API v3** instead of `ytdl-core`; reject invalid or too-long videos
+- [ ] Persistence: **SQLite** (enough for a home server; Postgres later if ever needed)
+- [ ] Lint + formatter + a few tests for queue and rotation logic
+
+### M1 — Sync that feels good *(done criterion: "syncs nicely")*
+- [ ] Server clock = `startedAt` timestamp, not `sec++`
+- [ ] Clients compensate for latency (server timestamp + RTT/2)
+- [ ] Drift threshold around 1–2 s; no seeking while `BUFFERING`
+- [ ] One YouTube player for the session, reused via `loadVideoById`; volume kept between songs
+- [ ] "Click to join" gate for the browser autoplay policy
+- [ ] Ads: detect, show "you're in an ad", resync afterwards
+- [ ] Test with 5 real clients on different networks
+
+### M2 — Identity
+- [ ] Discord + Google OAuth, session cookies
+- [ ] Guests: listen-only, with a nickname shown as "guest"
+- [ ] User profile: display name, avatar from the provider
+
+### M3 — DJ rotation *(the plug.dj core)*
+- [ ] Personal playlists (create, add by URL, reorder, delete)
+- [ ] Room waitlist: join or leave, one song per turn, then you go to the back
+- [ ] Limits: max song length, waitlist size
+- [ ] Current DJ can skip their own song
+
+### M4 — Woot / Meh
+- [ ] Woot / Meh buttons, live counts
+- [ ] Auto-skip when Meh reaches the threshold *(open question Q1)*
+- [ ] DJ points from woots *(open question Q2)*
+
+### M5 — Chat
+- [ ] Room chat (text only, no HTML; render with `textContent`)
+- [ ] Rate limit per user
+- [ ] Moderation: delete message, mute, ban (owner and mods)
+
+### M6 — Rooms
+- [ ] Create room (cap per user, *open question Q3*), room URL slug
+- [ ] Roles: owner, moderator, user, guest
+- [ ] Owner settings: name, description, max song length, "maintenance" mode
+- [ ] Room list / lobby with listener counts
+- [ ] Empty rooms: persist settings, stop playback
+
+### M7 — Look & feel *(done criterion: "happy with the look")*
+- [ ] Responsive layout (desktop and mobile)
+- [ ] Audience visualisation (avatars in the room)
+- [ ] Room customisation (background, accent colour)
+- [ ] Page title, favicon, branding
+
+### M8 — Home-server deployment
+- [ ] HTTPS reverse proxy (Caddy) **or** Cloudflare Tunnel. OAuth needs a public HTTPS URL.
+- [ ] Backups of the SQLite file
+- [ ] Basic logging and restart-on-crash
+
+### Post-1.0 (explicitly not required for "done")
+- In-app YouTube search (100 quota units per search, roughly 100 searches/day on the free quota)
+- SoundCloud or other sources
+- Leaderboards, levels, cosmetics
+- Scaling beyond one server
+
+---
+
+## Open questions
+
+1. **Meh threshold:** auto-skip at more than 50% Meh of active listeners? Is there a minimum number of voters?
+2. **Points:** do woots give DJ points, or is that post-1.0?
+3. **Room cap:** how many rooms per user (1? 3?), and is there a global cap on your home server?
+4. **Stack:** stay with vanilla JS, or use Svelte/Vue/React? TypeScript?
+5. **Rewrite vs. refactor:** start a fresh `v2/` folder, or evolve the current code?
+6. **Is M6 (multiple rooms) needed for "done"?** The definition of done only requires *one room with a few people*. Multiple rooms could be post-1.0.

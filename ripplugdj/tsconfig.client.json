@@ -12,5 +12,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["client/src/**/*", "shared/**/*"]
+  "include": ["client/src/**/*", "shared/**/*"],
+  "exclude": ["client/src/**/*.test.ts"]
 }

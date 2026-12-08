@@ -10,5 +10,5 @@ export default defineConfig({
     // In dev, Vite serves the client and forwards the socket to the Node server.
     proxy: { "/socket.io": { target: "http://localhost:3000", ws: true } },
   },
-  test: { root: ".", include: ["server/**/*.test.ts"] },
+  test: { root: ".", include: ["server/**/*.test.ts", "client/src/**/*.test.ts"] },
 });

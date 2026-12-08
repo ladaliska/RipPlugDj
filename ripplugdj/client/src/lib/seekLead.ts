@@ -1,36 +1,35 @@
 /**
- * Learns how long this browser takes to start playing after a seek or load,
- * so the player can seek that far *ahead* of the room. While it buffers, the
- * room catches up to the spot it landed on, and both start together.
+ * How far *ahead* of the room this player should seek.
+ *
+ * After a seek the player buffers, snaps to a keyframe and starts decoding,
+ * so it never lands exactly where it was sent. We don't model any of that:
+ * after each seek we look at where playback actually ended up relative to
+ * the room and nudge the lead by that error. A few seeks in, it fits this
+ * device and connection.
  */
 export class SeekLead {
-  /** Seconds to seek ahead. Starts with a guess and adapts per device/connection. */
   value: number;
-  private pendingSince: number | null = null;
 
   constructor(
     initial = 0.5,
-    private readonly min = 0.05,
+    /** Can go negative: a device that snaps forward on seek needs to aim a little early. */
+    private readonly min = -1,
     private readonly max = 4,
-    /** Samples longer than this are probably ads or stalls, not normal buffering. */
-    private readonly ignoreAbove = 6,
+    /** Errors bigger than this mean something else happened (ad, stall); don't learn from them. */
+    private readonly ignoreAbove = 3,
+    /** How much of each error to correct at once; < 1 keeps one odd seek from swinging it. */
+    private readonly gain = 0.7,
   ) {
     this.value = initial;
   }
 
-  /** Call right before seekTo / loadVideoById. `now` is in ms. */
-  seekStarted(now: number): void {
-    this.pendingSince = now;
-  }
-
-  /** Call when the player reports PLAYING. Returns the measured delay in seconds, if any. */
-  playing(now: number): number | null {
-    if (this.pendingSince === null) return null;
-    const took = (now - this.pendingSince) / 1000;
-    this.pendingSince = null;
-    if (took > this.ignoreAbove) return null;
-    // Smooth it: one slow or fast seek shouldn't swing the next one wildly.
-    this.value = Math.min(this.max, Math.max(this.min, this.value * 0.5 + took * 0.5));
-    return took;
+  /**
+   * `drift` = player position − room position, measured shortly after a seek
+   * settled. Positive means we landed ahead, so lead less next time.
+   */
+  observe(drift: number): boolean {
+    if (!Number.isFinite(drift) || Math.abs(drift) > this.ignoreAbove) return false;
+    this.value = Math.min(this.max, Math.max(this.min, this.value - drift * this.gain));
+    return true;
   }
 }

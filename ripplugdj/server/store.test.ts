@@ -35,6 +35,12 @@ function storeContract(name: string, make: () => Promise<Store>, skip = false) {
       expect(await store.findSession("s1")).toBeNull();
     });
 
+    it("accepts the session ids Auth produces (64 hex chars)", async () => {
+      const id = "0".repeat(64);
+      await store.createSession({ id, userId: "alice", expiresAt: 5000 });
+      expect(await store.findSession(id)).not.toBeNull();
+    });
+
     it("purges only expired sessions", async () => {
       await store.createSession({ id: "old", userId: "alice", expiresAt: 100 });
       await store.createSession({ id: "new", userId: "alice", expiresAt: 10_000 });

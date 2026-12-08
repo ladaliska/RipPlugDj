@@ -35,7 +35,15 @@ const auth = new Auth(store);
 setInterval(() => auth.cleanup().catch((e) => console.error("session cleanup:", e)), 60 * 60 * 1000).unref();
 
 // Compiled to dist/server/server/index.js; the client is built to dist/client.
-const staticDir = process.env.STATIC_DIR ?? path.resolve(import.meta.dirname, "../../client");
+// The built client is in dist/client. Compiled, this file is dist/server/server/index.js;
+// run from source (tsx), it's server/index.ts. Look in both places.
+const staticDir =
+  process.env.STATIC_DIR ??
+  [path.resolve(import.meta.dirname, "../../client"), path.resolve(import.meta.dirname, "../dist/client")].find(
+    (dir) => existsSync(path.join(dir, "index.html")),
+  );
+
+if (!staticDir) console.warn("No built client found: run `npm run build` to serve the page from this server.");
 
 const app = createApp({ lookup, auth, maxSongSeconds, staticDir, trustProxy: process.env.TRUST_PROXY });
 app.http.listen(port, () => console.log(`RipPlugDj listening on http://localhost:${port}`));

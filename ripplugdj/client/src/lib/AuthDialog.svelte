@@ -52,7 +52,7 @@
         required
         minlength="3"
         maxlength="20"
-        pattern={isLogin ? undefined : "[A-Za-z0-9_\\-]+"}
+        pattern={isLogin ? undefined : "[A-Za-z0-9][A-Za-z0-9_\\-]+"}
       />
     </label>
     <label>
@@ -68,7 +68,8 @@
     </label>
     {#if !isLogin}
       <p class="hint muted">
-        3–20 letters, numbers, _ or -. At least 8 characters for the password. There's no password
+        3–20 letters, numbers, _ or -, starting with a letter or number. At least 8 characters
+        for the password. There's no password
         reset yet, so pick one you'll remember.
       </p>
     {/if}

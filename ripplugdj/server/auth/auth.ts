@@ -3,7 +3,8 @@ import type { PublicUser } from "../../shared/protocol.js";
 import { UsernameTakenError, type Store, type UserRecord } from "../store.js";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "./passwords.js";
 
-export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,20}$/;
+/** Must start with a letter or digit: CouchDB refuses document ids that start with "_". */
+export const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -25,7 +26,9 @@ export interface Session {
 }
 
 const toPublic = (u: UserRecord): PublicUser => ({ id: u.id, username: u.username });
-const hashToken = (token: string) => createHash("sha256").update(token).digest("base64url");
+// Hex, not base64url: base64url can start with "_", and CouchDB refuses
+// document ids that do (about 1 in 64 sessions failed to save).
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export class Auth {
   constructor(
@@ -35,7 +38,7 @@ export class Auth {
 
   async register(username: unknown, password: unknown): Promise<Session> {
     if (typeof username !== "string" || !USERNAME_PATTERN.test(username)) {
-      throw new AuthError("Usernames are 3–20 characters: letters, numbers, _ and -.");
+      throw new AuthError("Usernames are 3–20 letters, numbers, _ or -, starting with a letter or number.");
     }
     if (typeof password !== "string" || password.length < PASSWORD_MIN) {
       throw new AuthError(`Passwords need at least ${PASSWORD_MIN} characters.`);

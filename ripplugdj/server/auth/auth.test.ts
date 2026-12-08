@@ -36,12 +36,14 @@ describe("Auth", () => {
   });
 
   it.each([
-    ["ab", "password123", /3–20 characters/],
-    ["has space", "password123", /3–20 characters/],
-    ["a".repeat(21), "password123", /3–20 characters/],
+    ["ab", "password123", /3–20/],
+    ["has space", "password123", /3–20/],
+    ["a".repeat(21), "password123", /3–20/],
+    ["_lada", "password123", /starting with a letter/],
+    ["-lada", "password123", /starting with a letter/],
     ["okname", "short", /at least 8/],
     ["okname", "x".repeat(129), /at most 128/],
-    [42, "password123", /3–20 characters/],
+    [42, "password123", /3–20/],
   ])("rejects bad sign-up %s / %s", async (username, password, message) => {
     await expect(make().register(username, password)).rejects.toThrow(message);
   });
@@ -55,6 +57,20 @@ describe("Auth", () => {
     expect((wrong as AuthError).message).toBe((unknown as AuthError).message);
     expect((wrong as AuthError).status).toBe(401);
   });
+
+  it("stores session ids CouchDB accepts (regression: ~1 in 64 started with '_')", async () => {
+    const ids: string[] = [];
+    const store = memoryStore();
+    const create = store.createSession.bind(store);
+    store.createSession = async (s) => {
+      ids.push(s.id);
+      return create(s);
+    };
+    const auth = new Auth(store);
+    await auth.register("lada", "password123");
+    for (let i = 0; i < 300; i++) await auth.login("lada", "password123");
+    expect(ids.every((id) => /^[0-9a-f]{64}$/.test(id))).toBe(true);
+  }, 120_000);
 
   it("logs out and expires sessions", async () => {
     const auth = make();

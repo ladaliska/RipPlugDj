@@ -67,6 +67,18 @@ Other scripts:
 | `npm run check` | Typecheck server and client |
 | `npm run build && npm start` | Production build, served on `PORT` (default 3000) |
 
+## Sharing it over the internet (quick test)
+
+A [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives you a temporary public HTTPS link, with no account or router setup:
+
+```bash
+npm run build
+npm start
+cloudflared tunnel --url http://localhost:3000
+```
+
+Or tunnel the dev server instead (`npm run dev`, then `--url http://localhost:5173`). The link changes on every start, and anyone who has it can get in, so stop the tunnel when you're done. If the link says the site can't be reached, wait 30 seconds and run `ipconfig /flushdns` (Windows), because a new link takes a moment to appear.
+
 ## Configuration
 
 | Variable | Default | Meaning |

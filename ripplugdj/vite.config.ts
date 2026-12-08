@@ -7,6 +7,8 @@ export default defineConfig({
   build: { outDir: "../dist/client", emptyOutDir: true },
   server: {
     port: 5173,
+    // Let a Cloudflare quick tunnel reach the dev server (Vite blocks unknown hostnames).
+    allowedHosts: [".trycloudflare.com"],
     // In dev, Vite serves the client and forwards the API and socket to the Node server.
     // changeOrigin: false keeps the browser's Host header, so the server's
     // same-origin check sees localhost:5173 on both Origin and Host.

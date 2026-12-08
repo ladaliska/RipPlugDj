@@ -57,6 +57,17 @@ export function createApp(options: AppOptions): App {
   if (staticDir && existsSync(staticDir)) {
     web.use(express.static(staticDir));
     web.get("/{*path}", (_req, res) => res.sendFile(path.join(staticDir, "index.html")));
+  } else {
+    // No built client: say what to do instead of a bare "Cannot GET /".
+    web.get("/", (_req, res) => {
+      res
+        .type("text/plain")
+        .send(
+          "RipPlugDj server is running, but the web client isn't built.\n\n" +
+            "- Developing? Open the Vite dev server on port 5173 (npm run dev).\n" +
+            "- Serving it? Run `npm run build`, then `npm start`.\n",
+        );
+    });
   }
 
   const http = createServer(web);

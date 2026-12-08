@@ -25,11 +25,7 @@ if (apiKey) {
 
 let store: Store;
 if (process.env.COUCHDB_URL) {
-  store = await couchStore({
-    url: process.env.COUCHDB_URL,
-    user: process.env.COUCHDB_USER ?? "admin",
-    password: process.env.COUCHDB_PASSWORD ?? "",
-  });
+  store = await connectCouch(process.env.COUCHDB_URL);
   console.log(`Using CouchDB at ${process.env.COUCHDB_URL}`);
 } else {
   console.warn("COUCHDB_URL is not set: accounts are kept in memory and lost on restart.");
@@ -48,4 +44,35 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     void app.close().then(() => process.exit(0));
   });
+}
+
+/** CouchDB may still be starting (e.g. right after `docker compose up`), so retry for a while. */
+async function connectCouch(url: string): Promise<Store> {
+  const options = {
+    url,
+    user: process.env.COUCHDB_USER ?? "admin",
+    password: process.env.COUCHDB_PASSWORD ?? "",
+  };
+  const deadline = Date.now() + 30_000;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await couchStore(options);
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (status === 401) {
+        console.error("CouchDB refused the login: check COUCHDB_USER and COUCHDB_PASSWORD in .env.");
+        process.exit(1);
+      }
+      if (Date.now() > deadline) {
+        console.error(
+          `Can't reach CouchDB at ${url} (${(err as Error).message}).\n` +
+            "Start it with `docker compose up -d couchdb`, or leave COUCHDB_URL empty in .env " +
+            "to keep accounts in memory while developing.",
+        );
+        process.exit(1);
+      }
+      if (attempt === 1) console.warn(`Waiting for CouchDB at ${url}…`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
 }

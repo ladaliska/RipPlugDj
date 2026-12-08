@@ -24,6 +24,9 @@ async function call(path: string, body?: Credentials): Promise<MeResponse | ApiE
       headers: body ? { "content-type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (!res.headers.get("content-type")?.includes("application/json")) {
+      return { error: `The server answered ${res.status} instead of the login API. Is it running?` };
+    }
     return (await res.json()) as MeResponse | ApiError;
   } catch {
     return { error: "Can't reach the server." };

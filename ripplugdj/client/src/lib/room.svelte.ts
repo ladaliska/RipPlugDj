@@ -49,6 +49,11 @@ export function skip(entryId: string): void {
   socket.emit("skip", entryId);
 }
 
+/** The server reads the session cookie at connect, so reconnect after login/logout. */
+export function reconnect(): void {
+  socket.disconnect().connect();
+}
+
 /**
  * Estimates the offset between this browser's clock and the server's
  * (NTP-style): ask a few times, trust the fastest round trip, and assume

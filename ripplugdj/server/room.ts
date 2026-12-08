@@ -17,14 +17,14 @@ export class Room {
 
   constructor(private readonly onChange: (state: RoomState) => void) {}
 
-  add(song: Song): QueuedSong {
+  add(song: Song, addedBy: string): QueuedSong {
     if (this.queue.length >= MAX_QUEUE_LENGTH) {
       throw new RoomError(`The queue is full (${MAX_QUEUE_LENGTH} songs).`);
     }
     if (this.contains(song.id)) {
       throw new RoomError("That video is already playing or queued.");
     }
-    const entry: QueuedSong = { ...song, entryId: randomUUID() };
+    const entry: QueuedSong = { ...song, entryId: randomUUID(), addedBy };
     this.queue.push(entry);
     if (this.nowPlaying) this.emit();
     else this.playNext();

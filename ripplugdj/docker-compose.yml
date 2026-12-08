@@ -4,5 +4,31 @@ services:
     container_name: ripplugdj
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Inside compose the app reaches CouchDB by service name (overrides .env).
+      COUCHDB_URL: http://couchdb:5984
     ports:
       - "9068:3000"
+    depends_on:
+      couchdb:
+        condition: service_healthy
+
+  couchdb:
+    image: couchdb:3
+    container_name: ripplugdj-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?set COUCHDB_USER in .env}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?set COUCHDB_PASSWORD in .env}
+    volumes:
+      - couchdb-data:/opt/couchdb/data
+    # Admin UI at http://localhost:5984/_utils, reachable only from this machine.
+    ports:
+      - "127.0.0.1:5984:5984"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:5984/_up"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  couchdb-data:

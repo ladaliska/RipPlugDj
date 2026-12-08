@@ -54,13 +54,15 @@ button.ghost:hover {
   background: var(--border);
 }
 
-input[type="text"] {
+input[type="text"],
+input[type="password"] {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.55rem 0.75rem;
 }
-input[type="text"]:focus {
+input[type="text"]:focus,
+input[type="password"]:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }

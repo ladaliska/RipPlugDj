@@ -3,31 +3,54 @@ import { createServer, type Server as HttpServer } from "node:http";
 import path from "node:path";
 import express from "express";
 import { Server } from "socket.io";
-import type { AddResult, ClientToServerEvents, ServerToClientEvents } from "../shared/protocol.js";
+import type {
+  AddResult,
+  ClientToServerEvents,
+  PublicUser,
+  ServerToClientEvents,
+} from "../shared/protocol.js";
+import type { Auth } from "./auth/auth.js";
+import { authRouter, sameOrigin, sessionToken, type AuthRouterOptions } from "./auth/http.js";
 import { Room, RoomError } from "./room.js";
 import { parseVideoId, type MetadataLookup } from "./youtube.js";
 
 export interface AppOptions {
   lookup: MetadataLookup;
+  auth: Auth;
+  authLimits?: AuthRouterOptions;
   maxSongSeconds: number;
   /** Folder with the built client. Skipped if it doesn't exist (dev uses Vite). */
   staticDir?: string;
-  /** Minimum ms between two `add`s from one connection. */
+  /**
+   * Which proxies may set X-Forwarded-For/-Proto (Express "trust proxy").
+   * Default: this machine and private networks, which covers Caddy or
+   * cloudflared on the host talking to the app inside Docker.
+   */
+  trustProxy?: string;
+  /** Minimum ms between two `add`s from one user. */
   addCooldownMs?: number;
+}
+
+interface SocketData {
+  user: PublicUser | null;
 }
 
 export interface App {
   http: HttpServer;
-  io: Server<ClientToServerEvents, ServerToClientEvents>;
+  io: Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
   room: Room;
   close(): Promise<void>;
 }
 
 export function createApp(options: AppOptions): App {
-  const { lookup, maxSongSeconds, staticDir, addCooldownMs = 3000 } = options;
+  const { lookup, auth, maxSongSeconds, staticDir, addCooldownMs = 3000 } = options;
 
   const web = express();
   web.disable("x-powered-by");
+  // Trust X-Forwarded-* only from local/private proxies (Caddy, cloudflared),
+  // so rate limits see the real client IP and cookies know when it's HTTPS.
+  web.set("trust proxy", options.trustProxy ?? "loopback, linklocal, uniquelocal");
+  web.use(authRouter(auth, options.authLimits));
   web.get("/healthz", (_req, res) => {
     res.send("ok");
   });
@@ -37,13 +60,27 @@ export function createApp(options: AppOptions): App {
   }
 
   const http = createServer(web);
-  const io = new Server<ClientToServerEvents, ServerToClientEvents>(http);
+  const io: App["io"] = new Server(http, {
+    allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host)),
+  });
+  const lastAddByUser = new Map<string, number>();
+
+  // Who is this? Read the session cookie once, at connect. Clients reconnect after login/logout.
+  io.use(async (socket, next) => {
+    try {
+      socket.data.user = await auth.userForToken(sessionToken(socket.request));
+      next();
+    } catch (err) {
+      console.error("socket auth failed:", err);
+      socket.data.user = null;
+      next();
+    }
+  });
   const room = new Room((state) => io.emit("state", state));
 
   io.on("connection", (socket) => {
     room.setListeners(io.engine.clientsCount);
     socket.emit("state", room.state());
-    let lastAdd = 0;
 
     socket.on("time", (ack) => {
       if (typeof ack === "function") ack(Date.now());
@@ -53,12 +90,14 @@ export function createApp(options: AppOptions): App {
       if (typeof ack !== "function") return;
       const reply = (result: AddResult) => ack(result);
 
-      if (Date.now() - lastAdd < addCooldownMs) {
+      const user = socket.data.user;
+      if (!user) return reply({ ok: false, error: "Log in to add songs." });
+      if (Date.now() - (lastAddByUser.get(user.id) ?? 0) < addCooldownMs) {
         return reply({ ok: false, error: "Slow down a little." });
       }
       const videoId = typeof input === "string" ? parseVideoId(input) : null;
       if (!videoId) return reply({ ok: false, error: "That doesn't look like a YouTube link." });
-      lastAdd = Date.now();
+      lastAddByUser.set(user.id, Date.now());
 
       try {
         const song = await lookup(videoId);
@@ -67,7 +106,7 @@ export function createApp(options: AppOptions): App {
           const max = Math.floor(maxSongSeconds / 60);
           return reply({ ok: false, error: `Songs can be at most ${max} minutes long.` });
         }
-        room.add(song);
+        room.add(song, user.username);
         reply({ ok: true, song });
       } catch (err) {
         if (err instanceof RoomError) return reply({ ok: false, error: err.message });
@@ -77,7 +116,7 @@ export function createApp(options: AppOptions): App {
     });
 
     socket.on("skip", (entryId) => {
-      if (typeof entryId === "string") room.skip(entryId);
+      if (socket.data.user && typeof entryId === "string") room.skip(entryId);
     });
 
     socket.on("disconnect", () => room.setListeners(io.engine.clientsCount));

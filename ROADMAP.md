@@ -10,7 +10,8 @@
 | Why | To actually use it, and to finally finish it |
 | Queue model | **DJ rotation** (plug.dj style): personal playlists, a waitlist, one song per turn |
 | Voting | **Woot / Meh** |
-| Identity | **OAuth (Discord / Google)**. Guests can listen, logged-in users can DJ, vote and chat |
+| Identity | **Own username/password login** (changed from OAuth). Guests can listen, logged-in users can DJ, vote and chat |
+| Database | **CouchDB** (changed from SQLite) |
 | Rooms | **Anyone can create**, with a cap on rooms per user |
 | Chat | **Yes** |
 | Hosting | Home server for now |
@@ -42,7 +43,7 @@ Each milestone should leave the app usable. Ship them in order.
 - [x] Server rewritten around a `Room` class (state per room, no globals)
 - [x] Idiomatic `socket.on(...)` handlers with input validation
 - [x] Metadata via **YouTube Data API v3** instead of `ytdl-core`; reject invalid or too-long videos
-- [ ] Persistence: **SQLite** (enough for a home server; Postgres later if ever needed). Comes with M2, when there's something worth saving
+- [x] Persistence: **CouchDB** for accounts and sessions
 - [x] Tests for queue, link parsing and the socket API (vitest)
 - [ ] Lint + formatter, CI running tests on push
 
@@ -57,9 +58,14 @@ Each milestone should leave the app usable. Ship them in order.
 - [ ] Test with 5 real clients on different networks
 
 ### M2 — Identity
-- [ ] Discord + Google OAuth, session cookies
-- [ ] Guests: listen-only, with a nickname shown as "guest"
-- [ ] User profile: display name, avatar from the provider
+- [x] Own username/password accounts in CouchDB (scrypt hashes, unique names via doc id)
+- [x] Sessions: random token in an HttpOnly cookie, only its hash stored, 30 days
+- [x] Rate-limited login/sign-up, same error and timing for unknown users and wrong passwords
+- [x] Origin check against cross-site requests and WebSocket hijacking
+- [x] Guests listen only; logged-in users add and skip; queue shows who added what
+- [ ] Password change, and an admin way to reset a password
+- [ ] Optional email for password reset (needs a mail sender)
+- [ ] User profile: avatar, display name separate from login name
 
 ### M3 — DJ rotation *(the plug.dj core)*
 - [ ] Personal playlists (create, add by URL, reorder, delete)
@@ -91,8 +97,8 @@ Each milestone should leave the app usable. Ship them in order.
 - [ ] Page title, favicon, branding
 
 ### M8 — Home-server deployment
-- [ ] HTTPS reverse proxy (Caddy) **or** Cloudflare Tunnel. OAuth needs a public HTTPS URL.
-- [ ] Backups of the SQLite file
+- [ ] HTTPS reverse proxy (Caddy) **or** Cloudflare Tunnel. Login cookies must only travel over HTTPS on the internet.
+- [ ] Backups of CouchDB (replication to a second CouchDB, or a scheduled dump of the volume)
 - [ ] Basic logging and restart-on-crash
 
 ### Post-1.0 (explicitly not required for "done")

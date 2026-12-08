@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { auth, openAuth } from "./auth.svelte";
   import { addSong } from "./room.svelte";
 
   let url = $state("");
@@ -21,6 +22,12 @@
   }
 </script>
 
+{#if !auth.user}
+  <div class="guest">
+    <p class="muted">You're listening as a guest.</p>
+    <button onclick={() => openAuth("login")}>Log in to add songs</button>
+  </div>
+{:else}
 <form onsubmit={submit}>
   <input
     type="text"
@@ -34,8 +41,17 @@
 {#if message}
   <p class="message {message.kind}" role="status">{message.text}</p>
 {/if}
+{/if}
 
 <style>
+  .guest {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .guest p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
   form {
     display: flex;
     gap: 0.5rem;

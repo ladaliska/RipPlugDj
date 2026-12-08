@@ -13,7 +13,25 @@ export interface Song {
 export interface QueuedSong extends Song {
   /** Unique per queue entry, so the same video can be queued twice. */
   entryId: string;
+  /** Display name of the user who queued it. */
+  addedBy: string;
 }
+
+export interface PublicUser {
+  /** Lower-cased username. */
+  id: string;
+  username: string;
+}
+
+/** Body of POST /api/login and /api/register. */
+export interface Credentials {
+  username: string;
+  password: string;
+}
+
+/** Responses of the /api/* auth endpoints. */
+export type MeResponse = { user: PublicUser | null };
+export type ApiError = { error: string };
 
 export interface NowPlaying {
   song: QueuedSong;

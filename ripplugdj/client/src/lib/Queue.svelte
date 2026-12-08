@@ -26,7 +26,10 @@
         {:else}
           <span class="thumb"></span>
         {/if}
-        <span class="title" title={song.title}>{song.title}</span>
+        <span class="text">
+          <span class="title" title={song.title}>{song.title}</span>
+          <span class="muted by">{song.addedBy}</span>
+        </span>
         <span class="muted">{formatDuration(song.duration)}</span>
       </li>
     {/each}
@@ -78,6 +81,13 @@
     aspect-ratio: 16 / 9;
     object-fit: cover;
     border-radius: 4px;
+  }
+  .text {
+    display: grid;
+    min-width: 0;
+  }
+  .by {
+    font-size: 0.75rem;
   }
   .title {
     overflow: hidden;

@@ -1,5 +1,7 @@
 <script lang="ts">
   import AddSong from "./lib/AddSong.svelte";
+  import { auth, loadMe, logout, openAuth } from "./lib/auth.svelte";
+  import AuthDialog from "./lib/AuthDialog.svelte";
   import { formatDuration } from "./lib/format";
   import Player from "./lib/Player.svelte";
   import Queue from "./lib/Queue.svelte";
@@ -14,6 +16,7 @@
   const progress = $derived(nowPlaying ? Math.min(1, position / nowPlaying.song.duration) : 0);
 
   $effect(() => localStorage.setItem("volume", String(volume)));
+  void loadMe();
 
   $effect(() => {
     const tick = setInterval(() => (position = expectedPosition()), 500);
@@ -23,15 +26,27 @@
 
 <header>
   <h1>Rip<span>Plug</span>Dj</h1>
-  <div class="status">
-    <span class="dot" class:online={room.connected}></span>
-    {#if room.connected}
-      {room.state?.listeners ?? 0} listening
-    {:else}
-      reconnecting…
+  <div class="right">
+    <div class="status">
+      <span class="dot" class:online={room.connected}></span>
+      {#if room.connected}
+        {room.state?.listeners ?? 0} listening
+      {:else}
+        reconnecting…
+      {/if}
+    </div>
+    {#if auth.ready}
+      {#if auth.user}
+        <span class="me">{auth.user.username}</span>
+        <button class="ghost small" onclick={logout}>Log out</button>
+      {:else}
+        <button class="ghost small" onclick={() => openAuth("login")}>Log in</button>
+        <button class="small" onclick={() => openAuth("register")}>Sign up</button>
+      {/if}
     {/if}
   </div>
 </header>
+<AuthDialog />
 
 <main>
   <section class="stage">
@@ -49,6 +64,7 @@
         <div class="meta">
           <div class="label">Now playing</div>
           <div class="title" title={nowPlaying.song.title}>{nowPlaying.song.title}</div>
+          <div class="muted by">added by {nowPlaying.song.addedBy}</div>
         </div>
         <div class="progress" aria-hidden="true">
           <div class="bar" style:transform="scaleX({progress})"></div>
@@ -61,7 +77,9 @@
             <span aria-hidden="true">🔊</span>
             <input type="range" min="0" max="100" bind:value={volume} aria-label="Volume" />
           </label>
-          <button class="ghost" onclick={() => skip(nowPlaying.song.entryId)}>Skip</button>
+          {#if auth.user}
+            <button class="ghost" onclick={() => skip(nowPlaying.song.entryId)}>Skip</button>
+          {/if}
         </div>
       {:else}
         <div class="muted">Nothing playing right now.</div>
@@ -92,6 +110,22 @@
   h1 span {
     color: var(--accent);
   }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .me {
+    font-weight: 600;
+  }
+  .small {
+    padding: 0.35rem 0.8rem;
+    font-size: 0.85rem;
+  }
+  .by {
+    font-size: 0.85rem;
+    margin-top: 0.15rem;
+  }
   .status {
     display: flex;
     align-items: center;
@@ -107,6 +141,17 @@
   }
   .dot.online {
     background: var(--ok);
+  }
+  .small {
+    white-space: nowrap;
+  }
+  @media (max-width: 520px) {
+    header {
+      padding: 0.75rem 1rem;
+    }
+    .status {
+      display: none;
+    }
   }
 
   main {

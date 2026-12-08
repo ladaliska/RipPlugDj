@@ -1,3 +1,2 @@
 node_modules
-ripplugdj/src/config/config.json
-config.json
+.env

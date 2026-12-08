@@ -14,6 +14,8 @@
 | Rooms | **Anyone can create**, with a cap on rooms per user |
 | Chat | **Yes** |
 | Hosting | Home server for now |
+| Stack | **TypeScript** everywhere: Node 22 + Express + Socket.IO server, **Svelte 5** + Vite client |
+| Base code | Built on Adam's `rewrite-refactor` TypeScript branch |
 | Old live instance | Not running |
 
 ## Definition of done
@@ -35,21 +37,23 @@ Anything that doesn't serve one of these bullets is **post-1.0**.
 Each milestone should leave the app usable. Ship them in order.
 
 ### M0 — Foundations (the rewrite)
-- [ ] Node 22 LTS, `.dockerignore`, config via env vars
-- [ ] Delete `server.js`, `songs.json`, `test.html`, the unused deps, and MySQL/Adminer from compose
-- [ ] Server rewritten around a `Room` class (state per room, no globals)
-- [ ] Idiomatic `socket.on(...)` handlers with input validation
-- [ ] Metadata via **YouTube Data API v3** instead of `ytdl-core`; reject invalid or too-long videos
-- [ ] Persistence: **SQLite** (enough for a home server; Postgres later if ever needed)
-- [ ] Lint + formatter + a few tests for queue and rotation logic
+- [x] Node 22 LTS, `.dockerignore`, config via env vars
+- [x] Delete `server.js`, `songs.json`, `test.html`, the unused deps, and MySQL/Adminer from compose
+- [x] Server rewritten around a `Room` class (state per room, no globals)
+- [x] Idiomatic `socket.on(...)` handlers with input validation
+- [x] Metadata via **YouTube Data API v3** instead of `ytdl-core`; reject invalid or too-long videos
+- [ ] Persistence: **SQLite** (enough for a home server; Postgres later if ever needed). Comes with M2, when there's something worth saving
+- [x] Tests for queue, link parsing and the socket API (vitest)
+- [ ] Lint + formatter, CI running tests on push
 
 ### M1 — Sync that feels good *(done criterion: "syncs nicely")*
-- [ ] Server clock = `startedAt` timestamp, not `sec++`
-- [ ] Clients compensate for latency (server timestamp + RTT/2)
-- [ ] Drift threshold around 1–2 s; no seeking while `BUFFERING`
-- [ ] One YouTube player for the session, reused via `loadVideoById`; volume kept between songs
-- [ ] "Click to join" gate for the browser autoplay policy
-- [ ] Ads: detect, show "you're in an ad", resync afterwards
+- [x] Server clock = `startedAt` timestamp, not `sec++`
+- [x] Clients compensate for latency (server timestamp + RTT/2)
+- [x] Drift threshold around 1–2 s; no seeking while `BUFFERING`
+- [x] One YouTube player for the session, reused via `loadVideoById`; volume kept between songs
+- [x] "Click to join" gate for the browser autoplay policy
+- [x] Ads: don't fight the player while it's buffering or in an ad; resync afterwards
+- [ ] Ads: show "you're in an ad" in the UI
 - [ ] Test with 5 real clients on different networks
 
 ### M2 — Identity
@@ -104,6 +108,4 @@ Each milestone should leave the app usable. Ship them in order.
 1. **Meh threshold:** auto-skip at more than 50% Meh of active listeners? Is there a minimum number of voters?
 2. **Points:** do woots give DJ points, or is that post-1.0?
 3. **Room cap:** how many rooms per user (1? 3?), and is there a global cap on your home server?
-4. **Stack:** stay with vanilla JS, or use Svelte/Vue/React? TypeScript?
-5. **Rewrite vs. refactor:** start a fresh `v2/` folder, or evolve the current code?
-6. **Is M6 (multiple rooms) needed for "done"?** The definition of done only requires *one room with a few people*. Multiple rooms could be post-1.0.
+4. **Is M6 (multiple rooms) needed for "done"?** The definition of done only requires *one room with a few people*. Multiple rooms could be post-1.0.
